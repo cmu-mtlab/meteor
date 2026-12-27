@@ -8,6 +8,7 @@
  */
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -33,7 +34,8 @@ public class Meteor {
 	public static void main(String[] args) {
 
 		// Usage
-		if (args.length < 2) {
+		if (args.length < 2 || misplacedOption(args[0]) || misplacedOption(args[1])) {
+			System.err.println("Error: specify test and reference files before options.");
 			printUsage();
 			System.exit(2);
 		}
@@ -103,7 +105,8 @@ public class Meteor {
 			}
 		} else
 			try {
-				scorePlaintext(scorer, props, config, testFile, refFile);
+				if (!scorePlaintext(scorer, props, config, testFile, refFile))
+					System.exit(2);
 			} catch (IOException ex) {
 				System.err.println("Error: Could not score text files:");
 				ex.printStackTrace();
@@ -111,25 +114,21 @@ public class Meteor {
 			}
 	}
 
-	private static int getRefCount(Properties props) {
-		String refCountString = props.getProperty("refCount");
-		if (refCountString == null)
-			return 1;
-		else
-			return Integer.parseInt(refCountString);
+	private static boolean misplacedOption(String arg) {
+		// Keep the "-" placeholders for -stdio and real files beginning with "-".
+		return arg.startsWith("-") && arg.length() > 1 && !new File(arg).exists();
 	}
 
 	/**
 	 * Input is in plaintext format, output is in simple format
 	 */
 
-	private static void scorePlaintext(MeteorScorer scorer, Properties props,
+	private static boolean scorePlaintext(MeteorScorer scorer, Properties props,
 			MeteorConfiguration config, String testFile, String refFile)
 			throws IOException {
 
 		ArrayList<String> lines1 = new ArrayList<String>();
 		ArrayList<String> lines2 = new ArrayList<String>();
-		ArrayList<ArrayList<String>> lines2mref = new ArrayList<ArrayList<String>>();
 
 		BufferedReader in = new BufferedReader(new InputStreamReader(
 				new FileInputStream(testFile), "UTF-8"));
@@ -138,27 +137,23 @@ public class Meteor {
 			lines1.add(line);
 		in.close();
 
-		int refCount = getRefCount(props);
-
+		int refCount = Integer.parseInt(props.getProperty("refCount", "1"));
 		in = new BufferedReader(new InputStreamReader(new FileInputStream(
 				refFile), "UTF-8"));
-		if (refCount == 1)
-			while ((line = in.readLine()) != null)
-				lines2.add(line);
-		else {
-			while ((line = in.readLine()) != null) {
-				ArrayList<String> refs = new ArrayList<String>();
-				refs.add(line);
-				for (int refNum = 1; refNum < refCount; refNum++)
-					refs.add(in.readLine());
-				lines2mref.add(refs);
-			}
-		}
+		while ((line = in.readLine()) != null)
+			lines2.add(line);
 		in.close();
-		if ((refCount == 1 && lines1.size() != lines2.size())
-				|| (refCount > 1 && lines1.size() != lines2mref.size())) {
-			System.err.println("Error: test and reference not same length");
-			return;
+
+		// Validate the final reference group before emitting any segment scores.
+		long expected = (long) lines1.size() * refCount;
+		if (lines2.size() != expected) {
+			System.err.println("Error: expected " + expected
+					+ " reference lines, found " + lines2.size());
+			return false;
+		}
+		if (lines1.isEmpty()) {
+			System.err.println("Error: no input segments");
+			return false;
 		}
 
 		MeteorStats aggStats = new MeteorStats();
@@ -183,8 +178,11 @@ public class Meteor {
 			MeteorStats stats;
 			if (refCount == 1) {
 				stats = scorer.getMeteorStats(lines1.get(i), lines2.get(i));
-			} else
-				stats = scorer.getMeteorStats(lines1.get(i), lines2mref.get(i));
+			} else {
+				int start = i * refCount;
+				stats = scorer.getMeteorStats(lines1.get(i), new ArrayList<String>(
+						lines2.subList(start, start + refCount)));
+			}
 			if (ssOut) {
 				System.out.println(stats.toString());
 			} else if (vOut) {
@@ -217,6 +215,7 @@ public class Meteor {
 				printVerboseStats(aggStats, config);
 			}
 		}
+		return true;
 	}
 
 	/**
@@ -701,6 +700,13 @@ public class Meteor {
 				props.setProperty("moduleWeights", args[curArg + 1]);
 				curArg += 2;
 			} else if (args[curArg].equals("-r")) {
+				try {
+					if (curArg + 1 >= args.length || Integer.parseInt(args[curArg + 1]) < 1)
+						throw new NumberFormatException();
+				} catch (NumberFormatException ex) {
+					System.err.println("Error: -r requires a positive integer");
+					System.exit(2);
+				}
 				props.setProperty("refCount", args[curArg + 1]);
 				curArg += 2;
 			} else if (args[curArg].equals("-x")) {

@@ -181,6 +181,9 @@
             <p>
                 Meteor is capable of scoring UTF-8 encoded data for any language.
                 Specifying language "other" will automatically select exact matches only for alignment and language-independent scoring parameters.
+                Put both input filenames before the options. The default parameters for <code>-l other</code> are
+                <code>0.75 1.4 0.7 0.5</code>. See <a href="#universal">Meteor Universal</a> for scoring with
+                language-specific resources and universal parameters.
                 Remember to pre-segment, tokenize, and lowercase text as needed.
                 <pre>java -Xmx2G -jar meteor-*.jar test reference -l other</pre>
             </p>
