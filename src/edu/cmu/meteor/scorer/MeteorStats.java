@@ -11,7 +11,7 @@ package edu.cmu.meteor.scorer;
 
 import java.util.ArrayList;
 import java.util.InputMismatchException;
-import java.util.Scanner;
+import java.util.StringTokenizer;
 
 import edu.cmu.meteor.aligner.Alignment;
 import edu.cmu.meteor.util.Constants;
@@ -198,13 +198,14 @@ public class MeteorStats {
 	 * @param ssString
 	 */
 	public MeteorStats(String ssString) {
-		Scanner s = new Scanner(ssString);
+		// toString() uses Java's locale-independent double representation.
+		StringTokenizer s = new StringTokenizer(ssString);
 
-		testLength = s.nextDouble();
-		referenceLength = s.nextDouble();
+		testLength = nextDouble(s);
+		referenceLength = nextDouble(s);
 
-		testFunctionWords = s.nextDouble();
-		referenceFunctionWords = s.nextDouble();
+		testFunctionWords = nextDouble(s);
+		referenceFunctionWords = nextDouble(s);
 
 		testTotalMatches = 0.0;
 		referenceTotalMatches = 0.0;
@@ -217,8 +218,8 @@ public class MeteorStats {
 
 		for (int i = 0; i < Constants.MAX_MODULES; i++) {
 
-			double tstC = s.nextDouble();
-			double refC = s.nextDouble();
+			double tstC = nextDouble(s);
+			double refC = nextDouble(s);
 
 			testTotalMatches += tstC;
 			referenceTotalMatches += refC;
@@ -226,8 +227,8 @@ public class MeteorStats {
 			testStageMatchesContent.add(tstC);
 			referenceStageMatchesContent.add(refC);
 
-			double tstF = s.nextDouble();
-			double refF = s.nextDouble();
+			double tstF = nextDouble(s);
+			double refF = nextDouble(s);
 
 			testTotalMatches += tstF;
 			referenceTotalMatches += refF;
@@ -236,10 +237,19 @@ public class MeteorStats {
 			referenceStageMatchesFunction.add(refF);
 		}
 
-		chunks = s.nextDouble();
+		chunks = nextDouble(s);
 
-		testWordMatches = s.nextDouble();
-		referenceWordMatches = s.nextDouble();
+		testWordMatches = nextDouble(s);
+		referenceWordMatches = nextDouble(s);
+	}
+
+	private static double nextDouble(StringTokenizer tokens) {
+		String token = tokens.nextToken();
+		try {
+			return Double.parseDouble(token);
+		} catch (NumberFormatException e) {
+			throw new InputMismatchException(token);
+		}
 	}
 
 }
