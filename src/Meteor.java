@@ -572,7 +572,8 @@ public class Meteor {
 		while ((line = in.readLine()) != null) {
 
 			if (line.startsWith("SCORE") || line.startsWith("score")) {
-				String[] part = line.split("\\|\\|\\|");
+				// An empty final field is still the hypothesis, even with multiple references.
+				String[] part = line.split("\\|\\|\\|", -1);
 				if (part.length < 3) {
 					System.out
 							.println("Error: specify hypothesis and at least one reference");
